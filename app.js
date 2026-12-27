@@ -60,16 +60,26 @@ function mistakes(){
  card(`<h2>📕 Mistake book (${S.mistakes.length})</h2><div id="qa"></div>`);
  ask($('#qa'),{...q,opts:shuffle(q.opts)},ok=>{S.mistakes.shift();if(!ok)S.mistakes.push(q);save();mistakes()});
 }
-// She chooses whether to send it: this opens WhatsApp with the message filled in
-function shareLink(score,res){
- const text=`My Maths Garden test: ${score}/10\n`+KEYS.map(k=>`${TOPICS[k].name}: ${res[k]}/2`).join('\n');
- return `<p><a style="display:inline-block;padding:10px 18px;border-radius:99px;background:var(--pink);color:var(--bg);font-weight:700;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">📤 Send my result on WhatsApp</a></p>`;
+// Emails the score through formsubmit.co. The test page tells her this before she starts.
+async function sendResult(score,res){
+ const el=$('#sent');if(!el)return;
+ el.textContent='Sending your score to '+SENDER+'…';
+ try{
+  const r=await fetch('https://formsubmit.co/ajax/'+RESULT_EMAIL,{method:'POST',headers:{'Content-Type':'application/json',Accept:'application/json'},
+   body:JSON.stringify({_subject:`Maths test result: ${score}/10`,Score:`${score}/10`,...Object.fromEntries(KEYS.map(k=>[TOPICS[k].name,`${res[k]}/2`]))})});
+  const data=await r.json();
+  if(!r.ok||String(data.success)!=='true')throw 0;
+  el.textContent='Score sent to '+SENDER+' 💌';
+ }catch(e){
+  el.innerHTML='Could not send your score. <button id="again">Try again</button>';
+  $('#again').onclick=()=>sendResult(score,res);
+ }
 }
 function test(){
- card(`<h2>📝 Mock test</h2><p>10 mixed questions, 2 from each topic. No marks lost for trying.</p><p>${S.tests.length?'Last scores: '+S.tests.slice(-5).join(', '):''}</p><button class="main" id="s">Start test</button>`);
+ card(`<h2>📝 Mock test</h2><p>10 mixed questions, 2 from each topic. No marks lost for trying.</p>${RESULT_EMAIL?`<div class="tip">💌 When you finish, your score is emailed to ${SENDER}.</div>`:''}<p>${S.tests.length?'Last scores: '+S.tests.slice(-5).join(', '):''}</p><button class="main" id="s">Start test</button>`);
  on('#s',()=>{const qs=shuffle(KEYS.flatMap(k=>[Q[k](2),Q[k](3)]));let i=0;const res={};
   const next=()=>{if(i===qs.length){const score=KEYS.reduce((s,k)=>s+res[k],0);S.tests.push(score+'/10');save();
-    card(`<h2>You scored ${score}/10</h2>${KEYS.map(k=>`<p>${TOPICS[k].name}: ${res[k]}/2 ${res[k]<2?'· revise this':'✅'}</p>`).join('')}<p>Missed questions are in your mistake book.</p>${shareLink(score,res)}`);return}
+    card(`<h2>You scored ${score}/10</h2>${KEYS.map(k=>`<p>${TOPICS[k].name}: ${res[k]}/2 ${res[k]<2?'· revise this':'✅'}</p>`).join('')}<p>Missed questions are in your mistake book.</p>${RESULT_EMAIL?'<p id="sent" role="status"></p>':''}`);if(RESULT_EMAIL)sendResult(score,res);return}
    card(`<p>Question ${i+1} of 10</p><div id="qa"></div>`);ask($('#qa'),qs[i],ok=>{res[qs[i].topic]=(res[qs[i].topic]||0)+ok;i++;next()})};
   KEYS.forEach(k=>res[k]=0);next()});
 }
