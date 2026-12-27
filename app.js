@@ -60,11 +60,16 @@ function mistakes(){
  card(`<h2>📕 Mistake book (${S.mistakes.length})</h2><div id="qa"></div>`);
  ask($('#qa'),{...q,opts:shuffle(q.opts)},ok=>{S.mistakes.shift();if(!ok)S.mistakes.push(q);save();mistakes()});
 }
+// She chooses whether to send it: this opens WhatsApp with the message filled in
+function shareLink(score,res){
+ const text=`My Maths Garden test: ${score}/10\n`+KEYS.map(k=>`${TOPICS[k].name}: ${res[k]}/2`).join('\n');
+ return `<p><a style="display:inline-block;padding:10px 18px;border-radius:99px;background:var(--pink);color:var(--bg);font-weight:700;text-decoration:none" href="https://wa.me/?text=${encodeURIComponent(text)}" target="_blank" rel="noopener">📤 Send my result on WhatsApp</a></p>`;
+}
 function test(){
  card(`<h2>📝 Mock test</h2><p>10 mixed questions, 2 from each topic. No marks lost for trying.</p><p>${S.tests.length?'Last scores: '+S.tests.slice(-5).join(', '):''}</p><button class="main" id="s">Start test</button>`);
  on('#s',()=>{const qs=shuffle(KEYS.flatMap(k=>[Q[k](2),Q[k](3)]));let i=0;const res={};
   const next=()=>{if(i===qs.length){const score=KEYS.reduce((s,k)=>s+res[k],0);S.tests.push(score+'/10');save();
-    card(`<h2>You scored ${score}/10</h2>${KEYS.map(k=>`<p>${TOPICS[k].name}: ${res[k]}/2 ${res[k]<2?'· revise this':'✅'}</p>`).join('')}<p>Missed questions are in your mistake book.</p>`);return}
+    card(`<h2>You scored ${score}/10</h2>${KEYS.map(k=>`<p>${TOPICS[k].name}: ${res[k]}/2 ${res[k]<2?'· revise this':'✅'}</p>`).join('')}<p>Missed questions are in your mistake book.</p>${shareLink(score,res)}`);return}
    card(`<p>Question ${i+1} of 10</p><div id="qa"></div>`);ask($('#qa'),qs[i],ok=>{res[qs[i].topic]=(res[qs[i].topic]||0)+ok;i++;next()})};
   KEYS.forEach(k=>res[k]=0);next()});
 }
